@@ -1,128 +1,100 @@
-# Đề xuất xây dựng hệ thống MES Web bằng Django
+# Python_Django_MES — Kế hoạch triển khai ưu tiên quản lý User
 
-**Python_Django_MES · Ý tưởng sản phẩm và lộ trình phát triển**
+**Phase 1 · System Management · Kế hoạch đề xuất ngày 23/12/2026**
 
-Khi một sản phẩm không đạt tại trạm FCT, tổ trưởng cần biết sản phẩm đã qua những công đoạn nào, ai thao tác, máy nào đo và lần kiểm tra nào phát hiện lỗi. Kỹ sư cần biết phiên bản giới hạn đo đang áp dụng. Bộ phận chất lượng cần theo dõi quyết định sửa chữa và kết quả kiểm tra lại.
+**Bản trình diễn đầu tiên** cho phép quản trị viên tìm một nhân viên, xem hồ sơ, tạo tài khoản chờ kích hoạt và xử lý lỗi nhập liệu. **Bản tích hợp đầu tiên** phải chứng minh được quyền truy cập, giao dịch, nhật ký và thu hồi phiên trên Oracle thử nghiệm. Nhóm sẽ làm các màn hình quản lý Menu, ma trận Role, báo cáo và giám sát sau khi nghiệm thu luồng User.
 
-Đề xuất xây dựng một ứng dụng Web nội bộ để các bộ phận cùng tra cứu những thông tin đó theo mã sản phẩm. Bước đầu tiên là **quản lý người dùng và phân quyền theo phạm vi sản xuất**. Nhờ vậy, khi bổ sung từng nghiệp vụ, hệ thống đã có cách xác định người thao tác, kiểm tra thẩm quyền và lưu lịch sử.
+Bắt đầu tại [TASK-00](#task-00) và [TASK-01](#task-01), sau đó giao ngay [TASK-13A](#user-13a) cho nhóm giao diện. Nhóm dữ liệu có thể làm [TASK-02](#task-02) song song. [Kịch bản nghiệm thu User](#user-demo) là đầu ra chung của hai nhóm.
 
-> Tài liệu này mô tả ý tưởng, chưa phải danh sách chức năng đã triển khai. Xem [thiết kế chi tiết Phase 1](README.md) và [các lựa chọn còn mở trong TASK-00](TASK-00.md).
+| Mốc                       | Thứ tự thực hiện                                                                                      | Điều kiện để chuyển mốc                                                                                                                                                  |
+| ------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M0 · Duyệt giao diện User | 00 → 01 → 13A                                                                                         | Duyệt UI02, UI03, form tạo và các trạng thái lỗi bằng dữ liệu giả. Không dùng tài khoản nhà máy.                                                                         |
+| M1 · User tích hợp        | 02 → 03 → 04A → 05. Từ 05, làm song song 06, 07 và 08. Tiếp theo 10 → 09 → 11 → 12A → 13B–H.          | A1 tạo, tìm, sửa, cấp Role, xử lý khóa, yêu cầu reset và vô hiệu hóa User thử. Nhân viên tự kích hoạt và đổi mật khẩu. Kiểm tra rollback, quyền, audit và thu hồi phiên. |
+| M2 · Quản trị mở rộng     | Ưu tiên 17 ngay sau 13. Hoàn tất 04B → 12B → 14 → 15 → 16. Làm 18 sau 14 và 17, làm 19 sau 02 và 12B. | Các màn hình quản trị hoạt động với cùng dịch vụ và quy tắc đã dùng ở M1.                                                                                                |
+| M3 · Nghiệm thu Phase 1   | 20 → 21                                                                                               | Có bằng chứng kiểm thử, phục hồi và các quyết định còn mở được ghi rõ trước khi xem xét phát hành.                                                                       |
 
-## 1. Ai sẽ sử dụng MES?
+## Cách giao việc
 
-| Người dùng | Việc cần làm trên Web | Phạm vi minh họa |
-|---|---|---|
-| Operator | Đăng nhập tại trạm, quét mã, xem hướng dẫn và kết quả | Trạm được phân công |
-| Line Leader | Theo dõi tiến độ, xử lý bất thường, bàn giao ca | Một hoặc nhiều dây chuyền |
-| Test Engineer | Tra cứu kết quả đo, quản lý phiên bản giới hạn kiểm tra | Trạm test được giao |
-| Quality Engineer | Xem lỗi, quyết định xử lý, kiểm tra lịch sử sửa chữa | Công đoạn hoặc nhà máy phụ trách |
-| Factory Manager | Theo dõi sản lượng, tỷ lệ đạt và điểm nghẽn | Nhà máy được giao |
-| System Admin | Quản lý tài khoản, vai trò, phiên và nhật ký | Theo thẩm quyền quản trị |
+- Mã TASK và TC giữ nguyên theo [roadmap](README.md#qa). Chữ cái là phần việc trong cùng TASK. Chỉ đóng TASK-04, TASK-12 và TASK-13 khi hoàn tất tất cả phần tương ứng. Trong hai TASK 04 và 12, mốc M1 chỉ cần 04A và 12A.
+- Tất cả ô kiểm ban đầu đều để trống. TASK-00 đang mở. Chưa có ứng dụng, DDL hoặc kết quả test MES tại thời điểm lập kế hoạch. Các route, tên service và trường bổ sung dưới đây là đề xuất để engineer thống nhất trước khi lập trình.
+- Dùng [phiếu quyết định](TASK-00.md) cho F1–F8, D01–D22 và [bản góp ý](MES_DESIGN_REVIEW.md) cho MES-001–010. Nếu chưa chốt Oracle, có thể duyệt bản mẫu offline và hợp đồng dữ liệu. Chỉ nghiệm thu tích hợp bằng môi trường thử được phép.
+- B2 đã chọn Django cho Web, CSRF và công cụ mật khẩu. MES quản lý danh tính, phiên và quyền. Dữ liệu Oracle đi qua Helper. Giữ ranh giới View/Form → Service → Repository → Helper. Không tự thêm ORM, Django Admin, migrations mặc định, database session của Django, kết nối driver trực tiếp hoặc SQLite dự phòng.
+- Dùng dữ liệu giả. A1, A2 là hai quản trị viên GLOBAL độc lập. D1 chỉ quản lý phân công trong L01 nếu chính sách cho phép. Nếu chọn D10B, D1 không được phân công. NV01 có Engineer ở L01, Viewer ở L02, không có quyền tại VN02. NV02 là Operator L03. Dùng NV03 để thử tạo mới. Dữ liệu Test Limit và quyền sản xuất chỉ phục vụ kiểm thử phạm vi.
 
-Các vai trò trong bảng là ví dụ để thảo luận. Quyền quản lý tài khoản không tự cấp quyền thay đổi thông số sản xuất.
+### Chia việc ngay sau khi thống nhất phạm vi mẫu
 
-## 2. Một sản phẩm đi qua hệ thống như thế nào?
+| Nhóm đề xuất                    | Có thể bắt đầu ngay                                                                     | Phần cần phối hợp                                                |
+| ------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Người phụ trách nghiệp vụ và QA | Duyệt trường hồ sơ, ma trận A1/D1/NV03, trạng thái và ca U01–U10                        | Chốt quyền còn thiếu, nguồn nhân viên và kênh kích hoạt          |
+| Engineer giao diện              | 01 và 13A với Repository giả, dùng mẫu yêu cầu và kết quả thống nhất với 05             | Thay bằng Service thật ở 13B. Giữ nguyên tiêu chí trên màn hình  |
+| Engineer backend và DBA         | Đối chiếu Helper, DDL và khóa thời gian. Soạn hợp đồng 05, 08, 11 song song với bản mẫu | Tích hợp theo phụ thuộc dưới đây và cung cấp dữ liệu thử cho 13H |
 
-Giả sử lệnh sản xuất WO-001 có một sản phẩm mang số serial SN-001. Đây là tình huống minh họa cho các giai đoạn sau.
+## Danh sách giao việc
 
-| Bước | Hoạt động | Thông tin cần truy xuất lại |
-|---|---|---|
-| 1. Phát hành lệnh | Quản lý chọn model, số lượng, line và quy trình | Lệnh, phiên bản quy trình, người phát hành |
-| 2. Nhận tại trạm | Operator đăng nhập, quét serial. MES kiểm tra đúng công đoạn và quyền tại trạm | Người thực hiện, thời điểm, trạm, công đoạn |
-| 3. Kiểm tra FCT | Máy test gửi kết quả. Một phép đo vượt giới hạn, sản phẩm bị giữ lại | Mã lần đo, thiết bị, giá trị, đơn vị, phiên bản giới hạn |
-| 4. Xử lý lỗi | Quality xác nhận hướng xử lý. Kỹ thuật viên ghi nguyên nhân và thao tác sửa | Người quyết định, lỗi, lý do, lịch sử sửa |
-| 5. Kiểm tra lại | Trạm tạo lần đo mới, liên kết với lần lỗi trước. Khi đủ điều kiện, MES cho qua công đoạn | Cả hai lần đo và căn cứ cho phép đi tiếp |
-| 6. Đóng gói | Trạm xác minh đủ các công đoạn bắt buộc, liên kết serial với thùng | Mã thùng, serial, người đóng gói và thời điểm |
+Cột phụ thuộc áp dụng cho bản tích hợp. Có thể soạn hợp đồng và ca thử trước khi có DB. Mã TC là ca chính của TASK, các ca AT được chạy lại ở TASK-20.
 
-Khi tìm SN-001, người có quyền sẽ thấy toàn bộ dòng thời gian trong phạm vi được phép. Báo cáo phải phân biệt sản phẩm đạt ngay lần đầu với sản phẩm đạt sau sửa chữa. Giữ nguyên lần đo lỗi giúp bộ phận chất lượng phân tích đúng nguyên nhân.
+| TASK                | Sản phẩm                                  | Phụ thuộc                      | Tiêu chí chính                                                                                                              |
+| ------------------- | ----------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| [TASK-00](#task-00) | Chốt phạm vi quản lý User                 | Không có                       | TC00 · Thống nhất quy tắc định danh, quyền GLOBAL và lựa chọn cần duyệt trước khi kết nối Oracle.                           |
+| [TASK-01](#task-01) | Khung Django và giao diện tối thiểu       | 00                             | TC01 · Khởi động được khi DB chưa sẵn sàng. Trang lỗi hoạt động độc lập.                                                    |
+| [TASK-13](#task-13) | Quản lý User · UI01–03, UI12              | 13A sau 01. 13B–H sau 13A, 12A | TC13 · Duyệt form và bảng User trước. Nghiệm thu toàn bộ hồ sơ, kích hoạt, phân công, thu hồi và audit trên môi trường thử. |
+| [TASK-02](#task-02) | Vòng đời Helper theo worker               | 01                             | TC02 · Tách pool từng worker, tự phục hồi khi Oracle trở lại.                                                               |
+| [TASK-03](#task-03) | Triển khai và quản lý phiên bản schema    | 02, phương án DDL đã duyệt     | TC03 · Khởi tạo được DB trống, kiểm tra checksum và xử lý DDL gián đoạn.                                                    |
+| [TASK-04](#task-04) | Dữ liệu nền và ràng buộc Oracle           | 04A sau 03. 04B sau 04A        | TC04 · 04A phục vụ User. 04B bổ sung Menu và kiểm tra đủ mô hình cơ sở.                                                     |
+| [TASK-05](#task-05) | Repository, DTO và lỗi chung              | 04A                            | TC05 · Đọc, tìm kiếm và ghi hồ sơ đúng quyền, đúng kiểu, không lộ dữ liệu xác thực.                                         |
+| [TASK-08](#task-08) | Đối soát thao tác và ghi audit            | 05                             | TC08 · Chống ghi trùng và rollback toàn bộ khi audit lỗi.                                                                   |
+| [TASK-06](#task-06) | Mật khẩu, CSRF và giới hạn đăng nhập      | 05                             | TC06 · Chặn yêu cầu sai, đếm đúng khi thử sai đồng thời.                                                                    |
+| [TASK-07](#task-07) | Phiên Web và bàn giao trạm                | 05                             | TC07 · Từ chối phiên hết hạn, đã thu hồi hoặc sai phiên bản trên mọi worker.                                                |
+| [TASK-10](#task-10) | Scope và danh mục quyền ban đầu           | 04A, 08                        | TC10 · Có dữ liệu thử phân quyền và kiểm tra đúng cây tổ chức.                                                              |
+| [TASK-09](#task-09) | Đăng nhập, kích hoạt, khôi phục và logout | 06, 07, 08, 10                 | TC09 · Có tài khoản quản trị khởi tạo hợp lệ. Mã một lần chỉ dùng được một lần.                                             |
+| [TASK-11](#task-11) | Phân quyền, gán và thu hồi Role có sẵn    | 09, 10                         | TC11 · Kiểm tra cùng dòng Role–Scope và dùng chung dịch vụ cấp quyền khi tạo User.                                          |
+| [TASK-12](#task-12) | Điều hướng và quản lý Menu · UI08         | 12A sau 11. 12B sau 12A, 04B   | TC12 · 12A mở đường tới màn hình User. 12B hoàn thiện menu động và quản trị menu.                                           |
+| [TASK-17](#task-17) | Quản lý phiên người dùng · UI09           | 13                             | TC17 · Thu hồi một hoặc mọi phiên, giữ đúng danh tính khi đổi ca.                                                           |
+| [TASK-14](#task-14) | Role và ma trận quyền · UI04              | 12B, 13                        | TC14 · Xem trước tác động, chống tự nâng quyền và xử lý hai lần lưu đồng thời.                                              |
+| [TASK-15](#task-15) | Phân công và quyền hiệu lực · UI05–06     | 13, 14                         | TC15 · Kiểm tra quyền cấp, thời hạn, chồng lấn và giải thích quyền thực tế.                                                 |
+| [TASK-16](#task-16) | Quản trị cây phạm vi · UI07               | 15                             | TC16 · Xem trước ảnh hưởng và chặn quyền trên nhánh bị vô hiệu hóa.                                                         |
+| [TASK-18](#task-18) | Tra cứu nhật ký và xuất báo cáo · UI10    | 14, 17                         | TC18 · Đối chiếu theo mã thao tác, phân quyền xem và xuất riêng biệt.                                                       |
+| [TASK-19](#task-19) | Giám sát Oracle · UI11                    | 02, 12B                        | TC19 · Phân biệt pool bận, mất DB và sai cấu hình theo worker.                                                              |
+| [TASK-20](#task-20) | Kiểm thử tổng hợp và tải đổi ca           | 04, 12, 15, 16, 17, 18, 19     | TC20 · Có kết quả AT01–AT12, kiểm thử bổ sung và số đo tải.                                                                 |
+| [TASK-21](#task-21) | Đóng gói, triển khai thử và phục hồi      | 20                             | TC21 · Tái tạo môi trường từ đầu, diễn tập khôi phục và bàn giao bằng chứng.                                                |
 
-## 3. Bản đầu tiên sẽ làm được gì?
+## Bắt đầu với màn hình User
 
-### 3.1. Các màn hình trọng tâm
+<a id="task-00"></a>
 
-| Màn hình | Trải nghiệm đề xuất |
-|---|---|
-| Đăng nhập và tài khoản | Đăng nhập nội bộ, đổi mật khẩu, xem hồ sơ và đăng xuất khi bàn giao máy |
-| User Management | Tìm theo mã hoặc tên, lọc theo trạng thái và vai trò, tạo, mở khóa, vô hiệu hóa |
-| Role Management | Chọn vai trò bên trái, chỉnh ma trận quyền bên phải, xem thay đổi và người bị ảnh hưởng trước khi lưu |
-| Phân công | Chọn người, vai trò, nhánh sản xuất, thời hạn và lý do. Có thể thu hồi trước hạn |
-| Quyền hiệu lực | Chọn một người và một hành động để giải thích họ được phép làm gì, tại đâu và nhờ vai trò nào |
-| Menu và tổ chức | Quản lý cây phạm vi tối thiểu, sắp xếp menu và ẩn nhóm không có chức năng được phép |
-| Phiên và nhật ký | Xem phiên hoạt động, thu hồi phiên, tra cứu ai đã thay đổi quyền và thay đổi lúc nào |
-| Giám sát Oracle | Xem tình trạng kết nối, độ trễ và mức sử dụng pool theo worker |
+### TASK-00 · Chốt phạm vi quản lý User
 
-### 3.2. Ví dụ cần kiểm chứng trước khi mở rộng
+**Phụ thuộc** — Không có
 
-NV01 là Engineer ở L01, Viewer ở L02 và được giao thay ca Line Leader tại L03 từ 08 giờ đến 16 giờ. Ma trận dưới đây là dữ liệu mô phỏng cho buổi duyệt thiết kế.
+**Góp ý liên quan** — MES-001, MES-002, MES-004, MES-005, MES-006, MES-009, MES-010
 
-| Hành động lúc 10 giờ | L01 | L02 | L03 | L04 |
-|---|---|---|---|---|
-| Xem kết quả test | Có | Có | Có | Không |
-| Sửa giới hạn đo | Có | Không | Không | Không |
-| Duyệt làm lại theo quyền thay ca | Không | Không | Có | Không |
+**Đầu ra** — Một bản ghi quyết định có người phụ trách và phạm vi áp dụng cho từng lựa chọn. Tách điều kiện duyệt giao diện và điều kiện truy cập Oracle.
 
-Đúng 16 giờ, quyền thay ca tại L03 hết hiệu lực. Một tab mở từ 15 giờ 59 phút cũng phải bị từ chối khi gửi yêu cầu mới. Quyền Engineer ở L01 không lan sang L02. Hệ thống áp dụng cùng điều kiện cho danh sách, số tổng, chi tiết và file xuất.
+- [ ] Duyệt luồng Admin → danh sách → tạo PENDING → kích hoạt → cập nhật → vô hiệu hóa. Xác nhận trường nào do HR quản lý, ai quản lý danh tính GLOBAL, người địa phương được thấy gì, kênh cấp mã và chính sách dùng máy chung.
+- [ ] Làm rõ F4 và D07–D08. Nếu chưa biết mã NV có duy nhất và không tái cấp, đề xuất dùng username đăng nhập, mã NV là thuộc tính. Không tự lựa chọn cấu hình nhà máy từ dữ liệu mẫu.
+- [ ] Chốt D10–D12 cho phân công đầu tiên và quản trị viên bảo vệ. Đề xuất D10C nếu IT được phép phân công nhưng không trực tiếp vận hành. Chốt riêng D13–D17 cho xác thực, MFA, phục hồi và phiên.
+- [ ] Trước nhánh Oracle, ghi phiên bản DB, charset, Thin/Thick, OS, cơ chế bảo vệ kết nối, schema thử và tài khoản theo D01–D06. Phân công người xử lý DDL ở 03 và khóa thời gian ở 04A. Lập danh sách F7–F8, D18–D22 cần xác minh trước đo tải và phục hồi.
+- [ ] Ghi rõ cách xử lý những hành động chưa có trong danh mục quyền, đặc biệt khóa hành chính, bật lại tài khoản và cấp lại mã kích hoạt. Không tự ánh xạ chúng vào quyền sửa hồ sơ.
 
-Ba lớp kiểm soát gồm menu người dùng nhìn thấy, hành động được thực hiện và phạm vi dữ liệu được tác động. Máy chủ kiểm tra lại quyền trên đối tượng thật ở mỗi yêu cầu. Phase 1 dùng tình huống trên để thử phân quyền, chưa xây chức năng sửa giới hạn đo hoặc duyệt làm lại.
+**TC00** — Đối chiếu từng đường khởi động, login, session, menu, ghi, trang lỗi, export, health, upgrade và test với B2. Mỗi đường có chủ sở hữu và cách kiểm tra. Cho phép xác nhận phạm vi chỉ làm mẫu offline khi đó là phạm vi đã thống nhất. Ghi riêng các kiểm tra runtime còn chờ.
 
-### 3.3. Định hướng giao diện
+<a id="task-01"></a>
 
-Ưu tiên máy tính tại xưởng, bảng dễ đọc và thao tác bằng bàn phím. Thanh trên hiển thị nhà máy, người đăng nhập và nút đổi người. Thanh bên nhóm các chức năng theo nghiệp vụ. Khu vực chính đặt bộ lọc và thao tác thường dùng phía trên bảng. Mỗi trạng thái có chữ kèm màu.
+### TASK-01 · Khung Django và giao diện tối thiểu
 
-Màn hình văn phòng ưu tiên tìm kiếm và so sánh nhiều dòng. Màn hình tại trạm ở giai đoạn sau ưu tiên ô quét mã, kết quả lớn, lý do bị chặn và bước tiếp theo. Đề xuất tiếng Việt và tiếng Anh, dự phòng thêm ngôn ngữ theo nhà máy.
+**Phụ thuộc** — 00
 
-## 4. Kiến trúc đề xuất và quyết định B2
+**Góp ý liên quan** — MES-008
 
-Ý tưởng ban đầu cân nhắc hai hướng. Phương án A dùng Django ORM cho tài khoản và Helper cho sản xuất. Phương án B dùng Helper cho mọi truy cập Oracle. **Dự án đã chọn B2**, trong đó MES tự quản lý danh tính, phiên Web và quyền. Django đảm nhiệm giao diện Web, xử lý yêu cầu, biểu mẫu, CSRF và các công cụ băm, kiểm tra mật khẩu.
+**Đầu ra** — Khung Django đồng bộ có thể mở bản mẫu User trên máy phát triển mà không cần Oracle.
 
-```mermaid
-flowchart TD
-    Browser[Trình duyệt tại văn phòng và nhà máy] --> Web[Django Web]
-    Web --> Services[Dịch vụ MES và kiểm tra quyền]
-    Services --> Repos[Repository theo nghiệp vụ]
-    Repos --> Helper[Python_OracleDbHelper]
-    Helper --> DB[(Oracle Database)]
-    Station[PC Test trong tương lai] -.-> API[API tiếp nhận kết quả]
-    API -.-> Services
-```
+- [ ] Tách cấu hình phát triển, test và triển khai. Tạo route tĩnh, trang đăng nhập, khung danh sách User, trang lỗi tối giản và hai endpoint kiểm tra tình trạng process, khả năng phục vụ.
+- [ ] Liệt kê route công khai tối thiểu. Khi chưa có cơ chế xác thực, route quản trị thật phải từ chối truy cập. Chỉ gắn Repository giả trong cấu hình demo/test độc lập. Bản triển khai không được tự chuyển sang dữ liệu giả khi mất DB.
+- [ ] Tạo mã request an toàn, cấu hình log đã lọc, CSRF và xử lý lỗi 403, 404, 409, 500, 503. Rà middleware, template, trang lỗi và test runner để loại truy vấn ngầm.
+- [ ] Bàn giao cho 13A giao diện đọc/ghi dữ liệu mẫu và tình huống thành công, lỗi trường, mất quyền, hết phiên và lỗi kết nối.
 
-Đề xuất triển khai một ứng dụng Django chia theo module. Mỗi module sử dụng chung cơ chế xác thực, phân quyền và nhật ký. Các thành phần giao diện dự kiến gồm Django Templates, Bootstrap và HTMX. Cần chốt hệ điều hành, phiên bản Oracle và cấu hình triển khai trong TASK-00.
+**TC01** — Khởi động khi thiếu cấu hình DB. Trang tĩnh và liveness hoạt động, readiness chưa sẵn sàng. Import module và mở trang lỗi không tạo pool. Thử truy cập trực tiếp route quản trị khi chưa xác thực và xác nhận không trả hồ sơ.
 
-### Vai trò của Python_OracleDbHelper
+<a id="task-13"></a>
 
-| Khả năng | Ứng dụng trong MES |
-|---|---|
-| Pool và session đọc | Tra cứu hồ sơ, quyền, danh mục. Trả kết nối sau truy vấn, không giữ suốt ca làm việc |
-| Transaction | Tạo User, gán Role và ghi audit trong cùng giao dịch. Nếu một bước lỗi, hủy cả thay đổi |
-| Bind và batch | Truy vấn theo bộ lọc, nhập dữ liệu hàng loạt khi có chức năng import |
-| Procedure và REF CURSOR | Tích hợp nghiệp vụ Oracle hiện hữu khi đã kiểm tra quyền và ranh giới commit |
-| Streaming | Xuất báo cáo lớn theo phạm vi được phép |
-| Health check và pool stats | Phân biệt sự cố kết nối với tình trạng chờ pool |
-
-[Python_OracleDbHelper](https://github.com/DoManh2404/Python_OracleDbHelper) tiếp tục là thư viện dùng chung độc lập. Quy tắc phân quyền và xử lý sản xuất thuộc ứng dụng MES. Việc có thể kết nối nhiều database không bảo đảm một giao dịch có thể rollback trên nhiều hệ thống.
-
-## 5. Lộ trình sản phẩm dự kiến
-
-| Giai đoạn | Module | Kết quả cần trình diễn |
-|---|---|---|
-| 1 | System Management | Tạo User, cấp quyền theo line, thu hồi phiên và truy nguyên thay đổi |
-| 2 | Master Data | Quản lý Factory, Workshop, Line, Station, Model và dữ liệu nền cho quy trình |
-| 3 | Production Planning, Production Control | Phát hành Work Order, nhận và chuyển công đoạn, chặn sai quy trình |
-| 4 | Test Management, Quality Management | Nhận kết quả đo, xử lý NG, sửa chữa, kiểm tra lại và quản lý phiên bản giới hạn |
-| 5 | Traceability, Material Management | Tra cứu theo serial, đối chiếu lô vật tư, BOM và lịch sử công đoạn |
-| 6 | Equipment Management, Dashboard, Report Center | Quản lý thiết bị, theo dõi sản lượng, tỷ lệ đạt, sản lượng theo giờ và xuất báo cáo |
-| Xuyên suốt | System Monitoring | Giám sát Oracle, theo dõi lỗi và đối soát giao dịch chưa rõ kết quả |
-
-Đây là thứ tự phát triển đề xuất. Cần ghi nhận mã sự kiện, serial, trạm, thời điểm và người thực hiện ngay khi phát sinh giao dịch ở giai đoạn 3 để có dữ liệu truy xuất ở giai đoạn 5. Các giai đoạn trên là lộ trình sản phẩm. Riêng giai đoạn 1 có [22 TASK triển khai và nghiệm thu](README.md#qa).
-
-## 6. Khi nào có thể chuyển từ quản trị sang sản xuất?
-
-Buổi nghiệm thu Phase 1 nên trình diễn được năm tình huống sau bằng dữ liệu thử.
-
-1. Admin tạo tài khoản kèm phân công. Nếu ghi nhật ký thất bại thì không còn tài khoản tạo dở.
-2. NV01 thấy đúng dữ liệu từng line như ma trận mẫu, kể cả khi truy cập trực tiếp hoặc xuất báo cáo.
-3. Quyền thay ca tự hết hạn. Thu hồi quyền có hiệu lực ở yêu cầu tiếp theo trên cả tab cũ.
-4. Operator bàn giao máy. Người sau không xem được dữ liệu riêng của người trước và hành động được ghi đúng danh tính.
-5. Khi Oracle gián đoạn, ứng dụng ngăn thao tác cần xác thực và cung cấp mã đối soát nếu chưa rõ kết quả ghi.
-
-Trước khi chốt thiết kế, cần xác nhận nguồn nhân viên, cấu trúc nhà máy, cơ chế ủy quyền, hạ tầng Oracle và tải giờ đổi ca. Dùng [phiếu lựa chọn TASK-00](TASK-00.md) để ghi các quyết định. Các ví dụ trong đề xuất không thay thế dữ liệu thực tế của nhà máy.
+### TASK-13 · Quản lý User · UI01
