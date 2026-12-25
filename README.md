@@ -115,9 +115,9 @@ Ba bảng điều khiển độc lập là AUTHZ_VERSION, SECURITY_POLICY và SC
 
 1. DBA cấp schema sở hữu, tài khoản triển khai và tài khoản runtime tối thiểu. Runtime không có DDL. Dùng alias triển khai riêng, không cấp thông tin đăng nhập triển khai cho Web.
 2. Tạo SCHEMA_VERSION trước, kiểm tra phiên bản Oracle, charset Unicode, múi giờ và quyền. Chỉ một tiến trình triển khai tại một thời điểm.
-3. Áp dụng lần lượt bảng, FK, CK, index và seed. Lưu checksum từng script đã duyệt. Dừng nếu bản đã áp dụng bị thay đổi hoặc còn lần RUNNING chưa đối soát.
-4. Seed GLOBAL, policy, phiên bản quyền, danh mục permission, menu, vai trò quản trị bảo vệ và vai trò chỉ xem. Không tạo mật khẩu mặc định. Khởi tạo quản trị đầu tiên bằng quy trình một lần có audit, chuyển mã kích hoạt qua kênh riêng đã xác minh, sau đó đóng bootstrap.
-5. Kiểm tra đủ khóa, số gốc, route và quản trị viên hoạt động. Oracle DDL có thể commit ngầm. Nếu lỗi giữa chừng, so sánh metadata với danh sách bước, sửa tiến bằng bản đã duyệt hoặc phục hồi bản sao theo kế hoạch DBA. Không chạy lại mù quáng. Xem [Oracle transaction processing](https://docs.oracle.com/en/database/oracle/oracle-database/19/lnpls/transaction-processing-and-control.html).
+3. Áp dụng lần lượt bảng, FK, CK, index và seed theo từng mốc của [roadmap](#qa). Lưu checksum từng script đã duyệt. Dừng nếu bản đã áp dụng bị thay đổi hoặc còn lần RUNNING chưa đối soát.
+4. Seed policy và phiên bản quyền ở 04A, GLOBAL, danh mục permission, vai trò quản trị bảo vệ và vai trò chỉ xem ở 10. Seed menu ở 04B. Không tạo mật khẩu mặc định. Tại TASK-09, khởi tạo quản trị đầu tiên bằng quy trình một lần có audit, chuyển mã kích hoạt qua kênh riêng đã xác minh, xác minh A1 và A2 theo quy trình được duyệt rồi đóng bootstrap.
+5. Kiểm tra khóa sau mỗi đợt triển khai, gốc sau 10, quản trị viên hoạt động sau 09 và route menu sau 12B. Oracle DDL có thể commit ngầm. Nếu lỗi giữa chừng, so sánh metadata với danh sách bước, sửa tiến bằng bản đã duyệt hoặc phục hồi bản sao theo kế hoạch DBA. Không chạy lại mù quáng. Xem [Oracle transaction processing](https://docs.oracle.com/en/database/oracle/oracle-database/19/lnpls/transaction-processing-and-control.html).
 
 <a id="security"></a>
 ## 2. Xác thực, phiên và phân quyền
@@ -304,35 +304,42 @@ Tổng mức trần kết nối bằng tổng pool max của mọi alias trên m
 
 ### 5.1. Dữ liệu thử và cách đọc
 
-Dùng môi trường Oracle kiểm thử được phép, độc lập với sản xuất. Mặc định kiểm thử ngoại tuyến với Repository giả cho logic. Dùng dữ liệu tổng hợp NV01 như ví dụ đầu tài liệu, NV02 là Operator L03, A1 và A2 là hai quản trị GLOBAL, D1 là quản trị phân công giới hạn L01. Tạo một trạm ở mỗi line và một nhà máy VN02 ngoài phạm vi. Dùng đồng hồ kiểm thử xác định khi thử biên thời gian. Không đưa mật khẩu, cookie, DSN hoặc dữ liệu nhân viên thật vào bằng chứng.
+Dùng môi trường Oracle kiểm thử được phép, độc lập với sản xuất. Mặc định kiểm thử ngoại tuyến với Repository giả cho logic. Dùng dữ liệu tổng hợp NV01 như ví dụ đầu tài liệu, NV02 là Operator L03, A1 và A2 là hai quản trị GLOBAL, D1 chỉ được phân công trong L01 khi chính sách cho phép. Nếu chọn D10B, mọi phân công của D1 đều bị từ chối. Dùng NV03 để thử tạo User mới. Tạo một trạm ở mỗi line và một nhà máy VN02 ngoài phạm vi. Dùng đồng hồ kiểm thử xác định khi thử biên thời gian. Không đưa mật khẩu, cookie, DSN hoặc dữ liệu nhân viên thật vào bằng chứng.
 
-### 5.2. Roadmap 22 TASK
+### 5.2. Roadmap 22 TASK · Ưu tiên User Management
 
-Trình tự dưới đây đưa danh mục Scope tối thiểu và audit vào trước các màn hình ghi dữ liệu. Mỗi hàng có một ca nghiệm thu chính. Tất cả đang ở trạng thái **chưa triển khai**.
+TASK-00 đang mở. Các phần dưới đây **chưa triển khai**. Xem [kế hoạch giao việc](MES_PROPOSAL.md), [chi tiết TASK-13A–H](MES_PROPOSAL.md#task-13) và [ca nghiệm thu U01–U10](MES_PROPOSAL.md#user-demo). Mỗi TASK giữ một mã TC chính. Chỉ đóng 04, 12 và 13 khi hoàn thành mọi phần của TASK tương ứng.
+
+| Mốc | Trình tự và điều kiện hoàn thành |
+|---|---|
+| M0 · Mẫu User | 00 → 01 → 13A. Duyệt UI02, UI03 và form tạo bằng dữ liệu giả. Nhánh 02 có thể bắt đầu song song với 13A sau 01. |
+| M1 · Tích hợp User | 02 → 03 → 04A → 05. Làm song song 06, 07, 08. Sau 08 có thể làm 10. Đợi đủ 06, 07, 08, 10 để làm 09 → 11 → 12A. Khi cả 13A và 12A đạt, làm lần lượt 13B–H và nghiệm thu U01–U10 trên Oracle thử. |
+| M2 · Quản trị mở rộng | Ưu tiên 17 sau 13H. Hoàn tất 04B → 12B → 14 → 15 → 16. Làm 18 sau 14 và 17, làm 19 sau 02 và 12B. |
+| M3 · Nghiệm thu Phase 1 | 20 → 21. Chạy lại U01–U10, AT01–AT12, đo tải và diễn tập phục hồi trước khi xét phát hành. |
 
 | TASK | Phụ thuộc | Sản phẩm | Ca nghiệm thu chính |
 |---|---|---|---|
-| 00 | — | Chốt B2, phiên bản DB, driver, mô hình triển khai | TC00 — Rà từng đường truy cập gồm login, trang lỗi, test, upgrade. Không có ORM hoặc driver trực tiếp |
+| 00 | Không có | Phạm vi User, định danh, quyền GLOBAL và điều kiện kết nối Oracle | TC00 — Rà từng đường B2 gồm login, trang lỗi, test, upgrade. Ghi rõ phạm vi offline được duyệt và người phụ trách dữ kiện còn thiếu |
 | 01 | 00 | Khung Django đồng bộ và danh sách route công khai | TC01 — Khởi động khi chưa có cấu hình DB. Trang tĩnh không mở pool ngầm, readiness không báo sẵn sàng |
+| 13 | 13A sau 01. 13B sau 13A, 12A rồi lần lượt đến 13H | 13A mẫu UI02–03. 13B–H tích hợp UI01–03 và UI12 | TC13 — Duyệt mẫu offline rồi chạy U01–U10. Tạo kèm phân công sai phải rollback. Hai Admin sửa cùng phiên bản thì người lưu sau nhận 409 |
 | 02 | 01 | Provider và lifecycle Helper | TC02 — Hai worker tạo hai pool độc lập, đóng worker trả tài nguyên, không mở khi import |
-| 03 | 02 | Quản lý phiên bản Oracle | TC03 — Áp dụng lại bản đã thành công không đổi DB. Sửa checksum hoặc ngắt giữa DDL khiến triển khai dừng để đối soát |
-| 04 | 03 | 18 bảng, FK, UQ, CK, chỉ mục và seed | TC04 — Từ chối mã login trùng giữa hai loại, FK mồ côi và gốc thứ hai. Xác minh đúng một GLOBAL |
-| 05 | 04 | DTO, Repository, bộ lỗi chung | TC05 — Tìm tên Unicode có dấu nháy, sắp xếp ngoài danh mục bị chặn, DTO hiển thị không có hash |
+| 03 | 02, phương án DDL đã duyệt | Quản lý phiên bản Oracle | TC03 — Áp dụng lại bản đã thành công không đổi DB. Sửa checksum hoặc ngắt giữa DDL khiến triển khai dừng để đối soát |
+| 04 | 04A sau 03. 04B sau 04A | 04A gồm 16 bảng cơ sở kể cả SCHEMA_VERSION từ 03. 04B bổ sung MENU và MENU_PERMISSION | TC04 — Kiểm tra khóa login theo D08, FK mồ côi, một GLOBAL sau seed, khoảng phân công và đủ 18 bảng cơ sở sau 04B |
+| 05 | 04A | DTO, Repository, bộ lỗi chung | TC05 — Tìm tên Unicode có dấu nháy, sắp xếp ngoài danh mục bị chặn, DTO hiển thị không có hash |
+| 08 | 05 | Login Log, Operation và Audit | TC08 — Mô phỏng lỗi ghi audit. Toàn bộ thay đổi User rollback, sự kiện thất bại tách riêng |
 | 06 | 05 | Chính sách mật khẩu, CSRF, rate limit | TC06 — POST thiếu CSRF bị từ chối. Sai đến ngưỡng khóa tạm, bộ đếm đúng khi đăng nhập đồng thời |
 | 07 | 05 | Session Service và Middleware | TC07 — Cookie hết hạn, bị thu hồi hoặc sai phiên bản đều không dùng lại được |
-| 08 | 05 | Login Log, Operation và Audit | TC08 — Mô phỏng lỗi ghi audit. Toàn bộ thay đổi User rollback, sự kiện thất bại tách riêng |
-| 09 | 06–08 | Login, kích hoạt, reset, logout | TC09 — Hai request cùng dùng mã kích hoạt chỉ một lần thành công. Logout xong cookie cũ bị từ chối |
-| 10 | 04, 08 | Cây Scope và danh mục quyền | TC10 — Chặn chu trình, sai cấp cha và di chuyển nhánh đã gán. Vô hiệu hóa cha chặn quyền con |
-| 11 | 09, 10 | Authorization Service | TC11 — NV01 chỉ sửa L01, xem L02, không thấy VN02. Đổi scope trên form không mở rộng quyền |
-| 12 | 11 | Layout và menu động UI08 | TC12 — Menu rỗng biến mất. Truy cập trực tiếp route thiếu quyền vẫn bị từ chối |
-| 13 | 12 | UI01–03 và UI12 quản lý tài khoản | TC13 — Tạo kèm phân công không hợp lệ không để lại User. Hai Admin sửa cùng bản ghi thì người lưu sau thấy 409 |
-| 14 | 12 | UI04 Role và ma trận quyền | TC14 — Gỡ quyền ảnh hưởng đúng User ở request tiếp theo. Admin không tự nâng quyền qua Role mình hưởng |
+| 10 | 04A, 08 | Cây Scope và danh mục quyền | TC10 — Chặn chu trình, sai cấp cha và di chuyển nhánh đã gán. Vô hiệu hóa cha chặn quyền con |
+| 09 | 06, 07, 08, 10 | Bootstrap quản trị, login, kích hoạt, reset, logout | TC09 — Xác minh A1, A2 và đóng bootstrap. Hai request cùng dùng mã kích hoạt chỉ một lần thành công. Logout vô hiệu hóa phiên cũ |
+| 11 | 09, 10 | Authorization Service và phân công Role có sẵn cho 13C, 13G và 15 | TC11 — NV01 chỉ sửa L01, xem L02, không thấy VN02. Đổi scope trên form không mở rộng quyền |
+| 12 | 12A sau 11. 12B sau 12A, 04B | 12A điều hướng User theo quyền. 12B menu động và UI08 | TC12 — Cả hai phần chặn URL trực tiếp thiếu quyền. 12B ẩn nhóm rỗng và chỉ dùng route đã đăng ký |
+| 17 | 13 | UI09 phiên đang hoạt động | TC17 — Thu hồi một trong hai phiên, phiên còn lại hợp lệ. Disable User chặn cả hai |
+| 14 | 12B, 13 | UI04 Role và ma trận quyền | TC14 — Gỡ quyền ảnh hưởng đúng User ở request tiếp theo. Admin không tự nâng quyền qua Role mình hưởng |
 | 15 | 13, 14 | UI05–06 phân công và quyền hiệu lực | TC15 — Thử trước, đúng và sau mốc thời hạn. Cấm cấp vượt quyền hoặc vượt thời gian của người cấp |
 | 16 | 15 | UI07 cây phạm vi | TC16 — Xem được số phân công bị ảnh hưởng và yêu cầu xác nhận trước khi vô hiệu hóa nhánh |
-| 17 | 13 | UI09 phiên đang hoạt động | TC17 — Thu hồi một trong hai phiên, phiên còn lại hợp lệ. Disable User chặn cả hai |
 | 18 | 14, 17 | UI10 nhật ký, lọc và xuất | TC18 — Đối chiếu thay đổi theo operation ID, export thiếu quyền bị chặn, không có bí mật trong log |
-| 19 | 02, 12 | UI11 giám sát Oracle | TC19 — Phân biệt pool bận với DB không tới được, không lộ DSN hoặc stack trace |
-| 20 | 15–19 | Kiểm thử bảo mật, đồng thời, phục hồi và tải | TC20 — Chạy toàn bộ ma trận 5.3 và ghi kết quả, thông số tải, độ trễ và số connection |
+| 19 | 02, 12B | UI11 giám sát Oracle | TC19 — Phân biệt pool bận với DB không tới được, không lộ DSN hoặc stack trace |
+| 20 | 04, 12, 15, 16, 17, 18, 19 | Kiểm thử bảo mật, đồng thời, phục hồi và tải | TC20 — Chạy U01–U10 và toàn bộ mục 5.3, ghi kết quả, thông số tải, độ trễ và số kết nối |
 | 21 | 20 | Đóng gói, triển khai thử, phục hồi | TC21 — Từ DB sạch đến đăng nhập A1, phân công NV01, kiểm tra audit và diễn tập phục hồi trên môi trường thử |
 
 ### 5.3. Các ca bắt buộc trước khi đưa vào nhà máy
